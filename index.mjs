@@ -37,10 +37,6 @@ export function createProvider(store, transport = fetch) {
       const chosen = validateSelection(profile, selection)
       await store.save({ ...store.state, profiles: store.state.profiles.map(item => item.id === profile.id ? { ...item, selection: chosen } : item) }, store.revision, signal)
     },
-    async selectConfiguration(configurationId, { signal }) {
-      if (!store.state.profiles.some(item => item.id === configurationId)) throw new TtsProviderError('external-selection-invalid', undefined, 400)
-      await store.save({ ...store.state, activeId: configurationId }, store.revision, signal)
-    },
     synthesize(request) { return synthesize(store.active(), request, transport) },
     streamPcm(request) { return streamPcm(store.active(), request, transport) },
   }
@@ -85,19 +81,31 @@ export async function apply(ctx, config) {
   let takeoverError = null
   let disposed = false
   const requests = new Set()
-  const update = () => {
+  const update = (activate = false) => {
     takeoverError = null
     if (!store.state.takeoverEnabled) { unregister?.(); unregister = null; return }
     if (unregister) { provider.notify(); return }
-    try { unregister = ctx.speechSynthesis.registerProvider(provider) }
+    try { unregister = ctx.speechSynthesis.registerProvider(provider, { activate }) }
     catch (error) { takeoverError = error instanceof TtsProviderError ? error.code : 'external-provider-unavailable' }
   }
   ctx.effect(() => {
-    const off = store.subscribe(update)
-    update()
+    let previousTakeover = store.state.takeoverEnabled
+    const off = store.subscribe(() => {
+      const activate = !previousTakeover && store.state.takeoverEnabled
+      previousTakeover = store.state.takeoverEnabled
+      update(activate)
+    })
+    update(false)
     return () => { disposed = true; store.closed = true; for (const controller of requests) controller.abort(); off(); unregister?.(); unregister = null }
   })
-  const publicState = () => ({ ...store.publicState(), takeoverActive: unregister !== null, ready: unregister !== null && provider.getSnapshot().ready, takeoverError })
+  const publicState = () => {
+    const engine = ctx.speechSynthesis.engineState?.()
+    const current = ctx.speechSynthesis.currentProvider?.() ?? engine?.provider
+    const external = engine?.external ?? (typeof engine?.provider === 'string' && engine.provider.startsWith('external:') ? engine : undefined)
+    const acceptedByHost = unregister !== null && (engine ? external?.provider === provider.id : current === provider.id)
+    return { ...store.publicState(), takeoverActive: unregister !== null, acceptedByHost, selectedInHost: acceptedByHost && current === provider.id,
+      ready: unregister !== null && provider.getSnapshot().ready, takeoverError }
+  }
   const files = new Map([['', ['index.html', 'text/html; charset=utf-8']], ['/app.js', ['app.js', 'text/javascript; charset=utf-8']], ['/api.js', ['api.js', 'text/javascript; charset=utf-8']], ['/components.js', ['components.js', 'text/javascript; charset=utf-8']], ['/standalone.js', ['standalone.js', 'text/javascript; charset=utf-8']], ['/style.css', ['style.css', 'text/css; charset=utf-8']],
     ['/locale/zh.json', ['../locale/zh.json', 'application/json; charset=utf-8']], ['/locale/en.json', ['../locale/en.json', 'application/json; charset=utf-8']]])
   const resources = await Promise.all([...files].map(async ([suffix, [file, type]]) => ({
@@ -140,7 +148,9 @@ export async function apply(ctx, config) {
         if (body.revision !== store.revision) throw new TtsProviderError('adapter-config-changed', undefined, 409)
         if (action === 'save') {
           // Reject ownership conflicts before writing a takeover request to disk.
-          if (body.takeoverEnabled && !unregister && ctx.speechSynthesis.currentProvider().startsWith('external:')) throw new TtsProviderError('external-provider-conflict', undefined, 409)
+          const engine = ctx.speechSynthesis.engineState?.()
+          const hasExternal = engine ? !!engine.external || engine.provider.startsWith('external:') : ctx.speechSynthesis.currentProvider().startsWith('external:')
+          if (body.takeoverEnabled && !unregister && hasExternal) throw new TtsProviderError('external-provider-conflict', undefined, 409)
           await store.save(body, body.revision, controller.signal)
           reply(res, 200, publicState()); return
         }

@@ -130,6 +130,8 @@ export function mountManager(surface, notify) {
     if (accepted.takeoverError) return `${t('failed')} ${t(accepted.takeoverError)}`
     if (!accepted.takeoverActive) return t('inactive')
     const active = accepted.profiles.find(item => item.id === accepted.activeId)
+    if (!accepted.acceptedByHost) return t('hostReceptionDisabled')
+    if (!accepted.selectedInHost) return t('connectedBuiltin', { name: active?.name ?? '' })
     return accepted.ready ? t('servingProvider', { name: active?.name ?? '' }) : t('notReadyProvider', { name: active?.name ?? '' })
   }
 
@@ -588,7 +590,10 @@ export function mountManager(surface, notify) {
     if (busy) return
     try {
       const next = await api('state')
-      if (next.revision === state?.revision) return
+      if (next.revision === state?.revision) {
+        if (accepted) { accepted = { ...accepted, takeoverActive: next.takeoverActive, acceptedByHost: next.acceptedByHost, selectedInHost: next.selectedInHost, ready: next.ready, takeoverError: next.takeoverError }; render() }
+        return
+      }
       if (dirty) { message(t('conflict'), true); return }
       accepted = copy(next); state = copy(next); render()
     } catch { /* A failed background read must not discard a draft. */ }

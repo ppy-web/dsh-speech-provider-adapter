@@ -226,37 +226,43 @@ test('registered provider persists model and voice through the public configure 
   } finally { off(); offStore() }
 }))
 
-test('provider configuration switching persists the active profile without changing credentials or model selections', async () => temporary(async store => {
+test('adapter-owned configuration switching preserves credentials and model selections', async () => temporary(async store => {
   const first = profile('senseaudio'), second = profile('openai')
   await store.save({ profiles: [first, second], activeId: first.id, takeoverEnabled: true }, 0)
   const provider = createProvider(store)
   const initial = JSON.stringify(store.state.profiles)
   assert.deepEqual(provider.getSnapshot().configurations, [first, second].map(({ id, name }) => ({ id, name })))
-  await provider.selectConfiguration(second.id, { signal: new AbortController().signal })
+  assert.equal(provider.selectConfiguration, undefined)
+  await store.save({ ...store.state, activeId: second.id }, store.revision)
   assert.equal(store.active().id, second.id)
   assert.equal(provider.getSnapshot().configurationId, second.id)
   assert.equal((await new AdapterStore(store.path).load()).active().id, second.id)
   assert.equal(JSON.stringify(store.state.profiles), initial)
-  await assert.rejects(provider.selectConfiguration('missing', { signal: new AbortController().signal }), { code: 'external-selection-invalid' })
   store.canWrite = () => false
-  await assert.rejects(provider.selectConfiguration(first.id, { signal: new AbortController().signal }), { code: 'settings-read-only' })
+  await assert.rejects(store.save({ ...store.state, activeId: first.id }, store.revision), { code: 'settings-read-only' })
   assert.equal(store.active().id, second.id)
   store.canWrite = () => true
   const controller = new AbortController()
   controller.abort()
-  await assert.rejects(provider.selectConfiguration(first.id, { signal: controller.signal }), { name: 'AbortError' })
+  await assert.rejects(store.save({ ...store.state, activeId: first.id }, store.revision, controller.signal), { name: 'AbortError' })
   assert.equal(store.active().id, second.id)
 }))
 
 test('management routes enforce same origin, mask secrets, reject stale writes and release takeover on disable', async () => temporary(async (_store, dir) => {
   const routes = new Map(), cleanup = []
   let registered = null
+  let selected = 'xiaomi'
+  let otherExternal = false
+  const activations = []
   const service = {
-    currentProvider: () => registered?.id ?? 'xiaomi',
-    registerProvider(provider) {
+    currentProvider: () => selected,
+    engineState: () => ({ provider: selected, ...(registered ? { external: { provider: registered.id } } : otherExternal ? { external: { provider: 'external:other' } } : {}) }),
+    registerProvider(provider, options) {
       if (registered) throw new TtsProviderError('external-provider-conflict', undefined, 409)
+      activations.push(options.activate)
       registered = provider
-      return () => { if (registered === provider) registered = null }
+      if (options.activate) selected = provider.id
+      return () => { if (registered === provider) { registered = null; selected = 'xiaomi' } }
     },
   }
   const ctx = { speechSynthesis: service, settings: { documentPath: join(dir, 'cordis.patch.yml'), writable: true },
@@ -294,10 +300,22 @@ test('management routes enforce same origin, mask secrets, reject stale writes a
       assert.equal(draft.models.some(model => model.id === draft.selection.model), true)
       assert.equal((await api('state')).profiles.length, 0)
     }
+    otherExternal = true
+    const conflict = await post({ ...config(profile('senseaudio')), revision: 0 })
+    assert.equal(conflict.status, 409)
+    assert.equal((await conflict.json()).error, 'external-provider-conflict')
+    otherExternal = false
     const saved = await post({ ...config(profile('senseaudio')), revision: 0 })
     assert.equal(saved.status, 200)
     const state = await saved.json()
     assert.equal(state.takeoverActive, true)
+    assert.deepEqual(activations, [true])
+    assert.equal(state.acceptedByHost, true)
+    assert.equal(state.selectedInHost, true)
+    selected = 'xiaomi'
+    const builtinState = await (await fetch(origin + ROOT + '/api/state')).json()
+    assert.equal(builtinState.acceptedByHost, true)
+    assert.equal(builtinState.selectedInHost, false)
     assert.equal(JSON.stringify(state).includes('private-test-key'), false)
     assert.equal((await post({ ...state, revision: 0 })).status, 409)
     await registered.configure({ ...registered.getSnapshot().selection, voice: 'male_0004_a' }, { signal: new AbortController().signal })
@@ -329,3 +347,14 @@ test('management routes enforce same origin, mask secrets, reject stale writes a
   }
 }))
 
+
+test('restoring an enabled adapter registers without replacing the saved Host selection', async () => temporary(async (store, dir) => {
+  await store.save(config(profile('senseaudio')), 0)
+  const calls = [], cleanup = []
+  const ctx = { settings: { documentPath: join(dir, 'cordis.patch.yml'), writable: true },
+    speechSynthesis: { currentProvider: () => 'xiaomi', registerProvider(provider, options) { calls.push({ provider, options }); return () => {} } },
+    effect(fn) { cleanup.push(fn()) }, webServer: { register() { return () => {} } } }
+  await apply(ctx, { storagePath: store.path })
+  try { assert.equal(calls.length, 1); assert.equal(calls[0].options.activate, false) }
+  finally { for (const dispose of cleanup.reverse()) await dispose?.() }
+}))
