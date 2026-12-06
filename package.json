@@ -35,8 +35,8 @@
     "pack:check": "npm pack --dry-run"
   },
   "engines": {
-    "node": ">=24.9.0",
-    "dsh": ">=0.2.2-0 <0.3.0-0"
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": "^0.2.3-alpha.4"
   },
   "devDependencies": {
     "dsh-xiaomi-tts": "link:../dsh-plugin-xiaomi-mimo-tts"
@@ -49,21 +49,35 @@
     "client": {
       "platform": "web",
       "inject": [
-        "@deepseek-ai/dsh-client-ui-plugin-manager"
-      ],
-      "external": [
-        "react",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
         "@deepseek-ai/dsh-client-ui-primitives"
       ]
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/dsh-host-webserver": ">=0.2.2-0 <0.3.0-0",
-    "@deepseek-ai/dsh-settings": ">=0.2.2-0 <0.3.0-0",
-    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.2-0 <0.3.0-0",
-    "@deepseek-ai/schemastery": "~3.19.0",
+    "@deepseek-ai/cordis": "^4.2.0-alpha.3",
+    "@deepseek-ai/dsh-host-webserver": "^0.2.3-alpha.4",
+    "@deepseek-ai/dsh-settings": "^0.2.3-alpha.4",
+    "@deepseek-ai/dsh-client-ui-primitives": "^0.2.3-alpha.4",
+    "@deepseek-ai/schemastery": "^3.20.0-alpha.3",
     "dsh-xiaomi-tts": ">=5.2.0-next.0 <6"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-host-webserver": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-settings": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-primitives": {
+      "optional": true
+    },
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    }
   },
   "repository": {
     "type": "git",
@@ -73,7 +87,7 @@
   "bugs": {
     "url": "https://github.com/ppy-web/dsh-speech-provider-adapter/issues"
   },
-  "packageManager": "pnpm@11.22.0",
+  "packageManager": "pnpm@11.28.5",
   "publishConfig": {
     "access": "public",
     "tag": "latest"

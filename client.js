@@ -1,6 +1,6 @@
 window.__ModuleLoader__.load({ id: 'dsh-speech-provider-adapter', factory: require => {
   const React = require('react')
-  const { Toast, IconWarningOutlineRegular } = require('@deepseek-ai/dsh-client-ui-primitives')
+  const { Toast, IconWarningOutlineRegular } = require('@deepseek-ai/dsh-client-ui-primitives/client')
   const root = new URL('plugins/speech-provider-adapter/', document.baseURI)
   function Manager() {
     const container = React.useRef(null)
@@ -60,7 +60,7 @@ window.__ModuleLoader__.load({ id: 'dsh-speech-provider-adapter', factory: requi
       }).catch(() => {
         if (controller.signal.aborted) return
         controller.abort()
-        shadow.textContent = navigator.language.startsWith('zh') ? '无法读取供应商适配器，请确认插件已启用后重新打开。' : 'Unable to load 供应商适配器. Enable the plugin and reopen its settings.'
+        shadow.textContent = navigator.language.startsWith('zh') ? '无法读取供应商适配器，请确认插件已启用后重新打开。' : 'Unable to load Speech provider adapter. Enable the plugin and reopen its settings.'
       })
       return () => { controller.abort(); dispose?.(); shadow.replaceChildren() }
     }, [])

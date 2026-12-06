@@ -56,7 +56,7 @@
   "saving": "Saving…",
   "working": "Querying provider…",
   "dirty": "Unsaved changes",
-  "inactive": "Takeover off; 音色工坊 uses its built-in provider",
+  "inactive": "Takeover off; Voice Studio uses its built-in provider",
   "active": "Takeover active",
   "notReady": "Takeover active; configuration incomplete",
   "conflict": "Configuration changed in another page. Keep any draft you need, then discard to reload.",
@@ -77,7 +77,7 @@
   "xiaomiBaseHint": "Xiaomi MiMo TTS OpenAI-compatible URL, default https://api.xiaomimimo.com/v1. Keys starting with tp- switch to the token-plan endpoint automatically.",
   "doubaoBaseHint": "Doubao Seed uses a WebSocket bidirectional URL (wss://…). Keys starting with ark- switch to the agent-plan endpoint automatically.",
   "breezeBaseHint": "Breeze Blue fixed endpoint https://api.breeze.blue/v1, using xi-api-key with model breeze-tts-2.",
-  "manualCatalogHint": "Read-only catalog queries are not implemented for this protocol, so connection testing and refresh are unavailable. Edit presets in Manage catalogs. After saving, preview in Voice Workshop to verify synthesis; previews call the upstream service.",
+  "manualCatalogHint": "Read-only catalog queries are not implemented for this protocol, so connection testing and refresh are unavailable. Edit presets in Manage catalogs. After saving, preview in Voice Studio to verify synthesis; previews call the upstream service.",
   "tencentHint": "Tencent Cloud uses TextToVoice, with complete audio only, a conservative 150-character segment limit and native 16 kHz WAV / MP3. Independent speech instructions and one-shot voice cloning are unsupported.",
   "api-key-rejected": "The key is invalid or lacks permission.",
   "rate-limited": "Too many requests. Try again later.",
@@ -86,8 +86,8 @@
   "external-provider-conflict": "Another plugin owns takeover. Disable takeover in that plugin first.",
   "adapter-url-invalid": "Invalid Base URL.",
   "meta": {
-    "title": "供应商适配器",
-    "description": "Manage speech providers, protocols, models, voices and takeover for 音色工坊",
+    "title": "Speech provider adapter",
+    "description": "Manage speech providers, protocols, models, voices and takeover for Voice Studio",
     "detail": "intro.md"
   },
   "takeoverSwitch": "Enable takeover",

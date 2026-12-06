@@ -14,7 +14,7 @@ This is an independent DSH Web plugin, `dsh-speech-provider-adapter`.
 - `locale/` contains Chinese and English UI strings; `usage.md` documents configuration and installation.
 - `doc/sense.md` is the supplied protocol reference; `test/` contains adapter behavior tests.
 
-Use Node.js 24.9+ and pnpm. No compile step is required. Run `pnpm test` for protocol, persistence, lifecycle, and management-route coverage. Do not run tests or browser verification when the user has reserved verification for themselves.
+Use Node.js 24.22.3+ (or 26.13.1+) and pnpm 11.28.5. No compile step is required. Run `pnpm test` for protocol, persistence, lifecycle, and management-route coverage. Do not run tests or browser verification when the user has reserved verification for themselves.
 
 Use two-space indentation, single quotes, and omitted semicolons. Import only the public `dsh-xiaomi-tts/host-api` contract; do not import host plugin internals or fall back to checkout-relative source paths. The local development dependency links to the sibling 音色工坊 checkout; runtime installations must provide the updated `dsh-xiaomi-tts` peer.
 

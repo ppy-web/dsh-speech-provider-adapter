@@ -4,7 +4,7 @@
 
 ## 安装
 
-需要 Node.js 24.9+ 和 DSH Web：
+需要 Node.js 24.22.3+（或 26.13.1+）和 DSH Web（`^0.2.3-alpha.4`）：
 
 ```powershell
 dsh plugin --profile web add dsh-xiaomi-tts@latest
