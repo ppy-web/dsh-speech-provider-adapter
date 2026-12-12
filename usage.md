@@ -24,7 +24,7 @@
 
 ## 安装
 
-使用 npm 包时，在同一宿主实例安装两个插件：
+供应商适配器支持 DSH `0.2.3-alpha.4` 及更新版本，开发验证使用 DSH `0.3.0-alpha.1`（Node.js `^24.22.3 || >=26.13.1`）。使用 npm 包时，在同一宿主实例安装两个插件。
 
 ```powershell
 dsh plugin --profile web add dsh-xiaomi-tts@latest
@@ -41,7 +41,7 @@ dsh plugin --profile web add dsh-speech-provider-adapter@latest
   config: {}
 ```
 
-供应商适配器 依赖 `speechSynthesis`、`webServer`、`settings` 服务，并通过 npm 依赖 `ws` 支持豆包的 WebSocket 合成。仅通过公开入口 `dsh-xiaomi-tts/host-api` 使用类型契约和错误类，不读取音色工坊的内部实现或构建目录。内置与外部供应商自由切换及全能力接入，需要音色工坊包含本次改造的构建（提交 `0da83fa` 或其后续版本）。截至本适配器 0.1.4 发布，音色工坊 npm 的 `5.7.2` 和 `5.8.0-alpha.1` 尚不包含该改造；使用这些能力前请先安装对应构建。
+供应商适配器 依赖 `speechSynthesis`、`webServer`、`settings` 服务，并通过 npm 依赖 `ws` 支持豆包的 WebSocket 合成。仅通过公开入口 `dsh-xiaomi-tts/host-api` 使用类型契约和错误类，不读取音色工坊的内部实现或构建目录。完整的内置与外部供应商切换功能建议搭配音色工坊 `5.8.2` 或更新版本。
 
 ## 服务商预设
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-speech-provider-adapter",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "type": "module",
   "description": "供应商适配器示例插件：为音色工坊管理自定义语音供应商、模型与音色",
   "icon": "./assets/plugin-icons/avatar.png",
@@ -36,9 +36,14 @@
   },
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
-    "dsh": "^0.2.3-alpha.4"
+    "dsh": ">=0.2.3-alpha.4"
   },
   "devDependencies": {
+    "@deepseek-ai/cordis": "4.2.0-alpha.4",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-host-webserver": "0.3.0-alpha.1",
+    "@deepseek-ai/dsh-settings": "0.3.0-alpha.1",
+    "@deepseek-ai/schemastery": "3.20.0-alpha.4",
     "dsh-xiaomi-tts": "link:../dsh-plugin-xiaomi-mimo-tts"
   },
   "dsh": {
@@ -56,9 +61,9 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.2.0-alpha.3",
-    "@deepseek-ai/dsh-host-webserver": "^0.2.3-alpha.4",
-    "@deepseek-ai/dsh-settings": "^0.2.3-alpha.4",
-    "@deepseek-ai/dsh-client-ui-primitives": "^0.2.3-alpha.4",
+    "@deepseek-ai/dsh-host-webserver": ">=0.2.3-alpha.4",
+    "@deepseek-ai/dsh-settings": ">=0.2.3-alpha.4",
+    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.3-alpha.4",
     "@deepseek-ai/schemastery": "^3.20.0-alpha.3",
     "dsh-xiaomi-tts": ">=5.2.0-next.0 <6"
   },
