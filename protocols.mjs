@@ -5,8 +5,8 @@ import { synthesizeCustom, streamCustom } from './custom-provider.mjs'
 
 const MAX_AUDIO = 32 * 1024 * 1024
 const fail = (code, status = 502) => { throw new TtsProviderError(code, undefined, status) }
-export const PROTOCOLS = ['senseaudio', 'openai', 'minimax', 'siliconflow', 'elevenlabs', 'fish', 'aliyun', 'tencent', 'xiaomi', 'doubao', 'breeze', 'deepseek', 'inworld', 'google', 'custom']
-const BINARY_PROTOCOLS = new Set(['openai', 'siliconflow', 'elevenlabs', 'fish', 'deepseek'])
+export const PROTOCOLS = ['senseaudio', 'openai', 'minimax', 'siliconflow', 'elevenlabs', 'fish', 'aliyun', 'tencent', 'xiaomi', 'doubao', 'breeze', 'dafeiyu', 'deepseek', 'inworld', 'google', 'custom']
+const BINARY_PROTOCOLS = new Set(['openai', 'siliconflow', 'elevenlabs', 'fish', 'dafeiyu', 'deepseek'])
 const FISH_MODELS = ['s2.1-pro', 's2.1-pro-free', 's2-pro', 's1']
 const XIAOMI_MODELS = ['mimo-v2.5-tts']
 const XIAOMI_VOICES = ['冰糖', '茉莉', '苏打', '白桦', 'Mia', 'Chloe', 'Milo', 'Dean']
@@ -34,6 +34,19 @@ const BREEZE_VOICES = [
   ['voc_wuwu3ckdfe4q', '云端播报员'], ['voc_yu7t5b4tx7c7', '深夜树洞'], ['voc_9zyu28uzmjsk', '八方馆掌柜'], ['voc_2b358584ukkb', '晨曦热血少年'],
   ['voc_ge466ug83952', '智械管家'], ['voc_f3zbgr88pz5m', '月夜低语者'],
 ]
+const DAFEIYU_MODEL = 'drama-3-tts'
+const DAFEIYU_VOICES = [
+  ['deepseek', '大肥鱼（DeepSeek）'],
+  ['claude', '小克（Claude）'],
+  ['gemini2', '吉奇猫 2（Gemini 2）'],
+  ['gpt2', '龙娘 2（GPT 2）'],
+]
+const DAFEIYU_OFFICIAL_VOICES = new Set(DAFEIYU_VOICES.map(([id]) => id))
+const DAFEIYU_AUDIO_TAGS = [
+  ['[轻笑]', '轻笑 / Chuckle'], ['[偷笑]', '偷笑 / Snicker'], ['[giggles]', '咯咯笑 / Giggles'], ['[大笑]', '大笑 / Laugh'],
+  ['[叹气]', '叹气 / Sigh'], ['[gasps]', '吸气 / Gasp'], ['[呼气]', '呼气 / Exhale'], ['[打哈欠]', '打哈欠 / Yawn'],
+  ['[清嗓子]', '清嗓子 / Clear throat'], ['[亲亲]', '亲亲 / Kiss'], ['[嗯]', '嗯 / Hmm'], ['[哼]', '哼 / Humph'],
+]
 const emotions = ['happy', 'sad', 'angry', 'fearful', 'disgusted', 'surprised', 'calm']
 const interjections = ['laughs', 'chuckle', 'coughs', 'clear-throat', 'groans', 'breath', 'pant', 'inhale', 'exhale', 'gasps', 'sniffs', 'sighs', 'snorts', 'burps', 'lip-smacking', 'humming', 'hissing', 'emm', 'sneezes']
 
@@ -41,6 +54,11 @@ export function modelFeatures(protocol, model, profile) {
   if (protocol === 'google') return { streaming: false, speechInstruction: false }
   if (protocol === 'inworld') return { streaming: model.streaming !== false, speechInstruction: model.id === 'inworld-tts-2' }
   if (protocol === 'deepseek') return { streaming: model.streaming !== false, speechInstruction: false }
+  if (protocol === 'dafeiyu') return {
+    streaming: model.streaming !== false,
+    speechInstruction: false,
+    audioTags: DAFEIYU_AUDIO_TAGS.map(([value, name]) => ({ value, name })),
+  }
   if (protocol === 'custom') {
     const custom = profile?.custom
     return { streaming: custom?.audioFormat === 'pcm' && custom?.sampleRate === 24000 && model.streaming !== false,
@@ -118,6 +136,12 @@ export function preset(protocol = 'senseaudio') {
     models: [{ id: BREEZE_MODEL, name: 'Breeze TTS 2', streaming: true, speechInstruction: true }],
     voices: BREEZE_VOICES.map(([id, name]) => ({ id, name })),
     selection: { model: BREEZE_MODEL, voice: 'voc_rh6e8hdbraz6', speechInstruction: '' },
+  }
+  if (protocol === 'dafeiyu') return {
+    protocol, name: '大肥鱼 TTS（DaFeiYu TTS）', baseURL: 'https://tts.licoai.tech/tts-api/v1', apiKey: '', streaming: true, maxTextLength: 4096,
+    models: [{ id: DAFEIYU_MODEL, name: 'Drama 3（活人感多情绪）', streaming: true, speechInstruction: false }],
+    voices: DAFEIYU_VOICES.map(([id, name]) => ({ id, name })),
+    selection: { model: DAFEIYU_MODEL, voice: 'deepseek', speechInstruction: '' },
   }
   if (protocol === 'deepseek') return {
     protocol, name: 'DeepSeek TTS', baseURL: 'https://api.deepseek.com/v1', apiKey: '', streaming: true, maxTextLength: 10000,
@@ -266,6 +290,13 @@ function payload(profile, text, format, streaming, selection) {
   if (profile.protocol === 'siliconflow') return {
     model: selection.model, voice: selection.voice, input: selection.speechInstruction ? `${selection.speechInstruction}<|endofprompt|>${text}` : text,
     response_format: format, sample_rate: format === 'pcm' ? 24000 : 44100, stream: streaming,
+  }
+  if (profile.protocol === 'dafeiyu') {
+    if (selection.speechInstruction) return fail('external-option-unsupported', 400)
+    return {
+      model: selection.model, voice: selection.voice, input: text, response_format: format,
+      ...(format === 'pcm' ? { sample_rate: 24000 } : {}),
+    }
   }
   if (profile.protocol === 'openai') return {
     model: selection.model, voice: selection.voice, input: text, response_format: format,
@@ -582,6 +613,20 @@ export async function discover(profile, transport = fetch, signal = AbortSignal.
     // Built-in provider catalogs are fixed presets, not account queries.
     const p = preset(profile.protocol)
     return { models: p.models.map(({ id, name }) => ({ id, name })), voices: p.voices.map(({ id, name }) => ({ id, name })), connected: true, errors: [] }
+  }
+  if (profile.protocol === 'dafeiyu') {
+    const results = await Promise.allSettled([
+      catalogJson(profile, 'models', signal, transport).then(value => {
+        if (!Array.isArray(value.data)) return fail('external-response-invalid')
+        return catalogRows(value.data.filter(row => typeof row?.id === 'string' && /tts|drama-3|speech-/iu.test(row.id)), 'id', 'name')
+      }),
+      catalogJson(profile, 'voices', signal, transport).then(value => {
+        if (!Array.isArray(value.voices)) return fail('external-response-invalid')
+        const rows = value.voices.filter(row => typeof row?.id === 'string' && (DAFEIYU_OFFICIAL_VOICES.has(row.id.trim()) || row.id.trim().startsWith('dfyclone-')))
+        return catalogRows(rows, 'id', 'name')
+      }),
+    ])
+    return discoveryResult(results, ['models', 'voices'])
   }
   if (profile.protocol === 'google') {
     const result = discoveryResult(await Promise.allSettled([googleVoices(profile, signal, transport)]), ['voices'])

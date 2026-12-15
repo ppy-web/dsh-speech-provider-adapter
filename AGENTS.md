@@ -3,7 +3,7 @@
 This is an independent DSH Web plugin, `dsh-speech-provider-adapter`.
 
 - `index.mjs` owns service registration and same-origin management routes.
-- `protocols.mjs` dispatches SenseAudio, OpenAI-compatible Speech, MiniMax, SiliconFlow, ElevenLabs, Fish Audio, Alibaba Cloud Bailian, and Tencent Cloud adapters. `cloud-providers.mjs` handles Bailian SSE and Tencent TC3 signing. Keep each provider's auth, PCM sample rate, endpoint versions, and model/voice catalog meanings explicit.
+- `protocols.mjs` dispatches SenseAudio, OpenAI-compatible Speech, MiniMax, SiliconFlow, ElevenLabs, Fish Audio, Alibaba Cloud Bailian, Tencent Cloud, and DaFeiYu TTS adapters. `cloud-providers.mjs` handles Bailian SSE and Tencent TC3 signing. Keep each provider's auth, PCM sample rate, endpoint versions, and model/voice catalog meanings explicit.
 - `custom-provider.mjs` implements the fully custom local-model protocol: bounded JSON request-body templates, custom headers, response audio extraction (binary / JSON base64 / JSON hex), and PCM/WAV/MP3 handling. Keep templates and headers validated (placeholder allowlist, 64 KB template, 32 MB audio) and never eval templates.
 - `local-probe.mjs` scans loopback HTTP ports server-side for the custom protocol's “probe local ports” action. Keep it loopback-only, bounded, and status-based (an open port never implies valid credentials or a working recipe).
 - `.github/workflows/release.yml` publishes on `v*` tags via npm Trusted Publishing (OIDC, no token). `tools/scripts/release-metadata.mjs` verifies the tag and derives the `next`/`latest` channel; `release-check.mjs` is the dependency-free (syntax/JSON) release gate. Run full `pnpm test` locally.
