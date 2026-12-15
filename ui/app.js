@@ -8,7 +8,7 @@ const root = new URL('./', import.meta.url)
 const protocols = [{ id: 'senseaudio', name: 'SenseAudio（商汤）' }, { id: 'openai', name: 'OpenAI compatible（OpenAI 兼容）' }, { id: 'minimax', name: 'MiniMax（稀宇科技）' },
   { id: 'siliconflow', name: 'SiliconFlow（硅基流动）' }, { id: 'elevenlabs', name: 'ElevenLabs' }, { id: 'fish', name: 'Fish Audio' },
   { id: 'aliyun', name: 'Alibaba Cloud Bailian（阿里云百炼）' }, { id: 'tencent', name: 'Tencent Cloud（腾讯云）' },
-  { id: 'xiaomi', name: 'Xiaomi MiMo TTS（小米）' }, { id: 'doubao', name: '豆包 Seed TTS（火山引擎）' }, { id: 'breeze', name: 'Breeze Blue TTS' },
+  { id: 'xiaomi', name: 'Xiaomi MiMo TTS（小米）' }, { id: 'doubao', name: '豆包 Seed TTS（火山引擎）' }, { id: 'breeze', name: 'Breeze Blue TTS' }, { id: 'dafeiyu', name: '大肥鱼 TTS（DaFeiYu TTS）' },
   { id: 'deepseek', name: 'DeepSeek TTS' }, { id: 'inworld', name: 'Inworld AI' }, { id: 'google', name: 'Google Cloud Text-to-Speech' }, { id: 'custom', name: '自定义本地模型（Custom local model）' }]
 const DEFAULT_CUSTOM = {
   method: 'POST', path: 'audio/speech', bodyType: 'json',
@@ -33,6 +33,7 @@ const API_KEY_LINKS = {
   xiaomi: 'https://platform.xiaomimimo.com?ref=GQDDDU',
   doubao: 'https://console.volcengine.com/speech/new/setting/apikeys?projectName=default',
   breeze: 'https://breezeblue.ai/zh?code=JHKLSJ',
+  dafeiyu: 'https://tts.licoai.tech/',
 }
 const REFERRAL_PROTOCOLS = new Set(['siliconflow', 'elevenlabs', 'fish', 'aliyun', 'tencent', 'xiaomi', 'breeze'])
 const STEPS = ['connect', 'models', 'voices', 'finish']
@@ -97,7 +98,7 @@ export function mountManager(surface, notify) {
   }
   function compatibleVoices(profile) { return profile.voices.filter(voice => !voice.modelIds?.length || voice.modelIds.includes(profile.selection.model)) }
   function modelSupports(profile, model) {
-    if (profile.protocol === 'tencent' || profile.protocol === 'deepseek' || profile.protocol === 'google') return false
+    if (profile.protocol === 'tencent' || profile.protocol === 'deepseek' || profile.protocol === 'google' || profile.protocol === 'dafeiyu') return false
     if (profile.protocol === 'custom') return model.speechInstruction === true
     if (profile.protocol === 'inworld') return model.id === 'inworld-tts-2'
     const supported = profile.protocol === 'openai' ? /^gpt-4o-mini-tts(?:-|$)/u.test(model.id)
@@ -224,7 +225,7 @@ export function mountManager(surface, notify) {
       node('div', { class: 'field-group fields card-content' },
         field(t('name'), input(profile.name, value => { profile.name = value; const heading = $('profile-name'); if (heading) heading.textContent = value || t('unnamed'); renderProfiles() }, { maxLength: 120 })),
         field(t('protocol'), select(profile.protocol, protocols, id => { profile.protocol = id; profile.selection.speechInstruction = ''; if (id === 'custom' && !profile.custom) profile.custom = structuredClone(DEFAULT_CUSTOM) }), t('protocolHint')),
-        field(t('baseURL'), input(profile.baseURL, value => { profile.baseURL = value }, { type: 'url', maxLength: 2048, spellcheck: false }), t(profile.protocol === 'aliyun' ? 'aliyunBaseHint' : tencent ? 'tencentBaseHint' : profile.protocol === 'doubao' ? 'doubaoBaseHint' : profile.protocol === 'breeze' ? 'breezeBaseHint' : profile.protocol === 'xiaomi' ? 'xiaomiBaseHint' : profile.protocol === 'custom' ? 'customBaseHint' : 'baseHint'), true),
+        field(t('baseURL'), input(profile.baseURL, value => { profile.baseURL = value }, { type: 'url', maxLength: 2048, spellcheck: false }), t(profile.protocol === 'aliyun' ? 'aliyunBaseHint' : tencent ? 'tencentBaseHint' : profile.protocol === 'doubao' ? 'doubaoBaseHint' : profile.protocol === 'breeze' ? 'breezeBaseHint' : profile.protocol === 'dafeiyu' ? 'dafeiyuBaseHint' : profile.protocol === 'xiaomi' ? 'xiaomiBaseHint' : profile.protocol === 'custom' ? 'customBaseHint' : 'baseHint'), true),
         ...(profile.protocol === 'custom' ? [probeField(profile)] : []),
         ...(tencent ? [credentialField(profile, 'secretId', 'secretIdConfigured', 'SecretId')] : []),
         credentialField(profile, 'apiKey', 'keyConfigured', tencent ? 'SecretKey' : profile.protocol === 'custom' ? `${t('apiKey')}（${t('optional')}）` : t('apiKey')),

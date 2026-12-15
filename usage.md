@@ -45,7 +45,7 @@ dsh plugin --profile web add dsh-speech-provider-adapter@latest
 
 ## 服务商预设
 
-“新增”中包含 SenseAudio（商汤）、OpenAI compatible（OpenAI 兼容）、MiniMax（稀宇科技）、SiliconFlow（硅基流动）、ElevenLabs、Fish Audio、Alibaba Cloud Bailian（阿里云百炼）、Tencent Cloud（腾讯云）、DeepSeek TTS、Inworld AI、Google Cloud Text-to-Speech，以及 Xiaomi MiMo TTS（小米）、豆包 Seed TTS（火山引擎）、Breeze Blue TTS 和完全自定义本地模型（Custom local model）。预设只建立草稿，不会开启接管、写入密钥或调用付费合成。以下新增预设按官方接口文档整理，未使用真实账号实测；模型、音色与账号权限以供应商当前服务为准。中文备注用于协议选项和新建预设名称，已有配置名称保持用户保存的值。
+“新增”中包含 SenseAudio（商汤）、OpenAI compatible（OpenAI 兼容）、MiniMax（稀宇科技）、SiliconFlow（硅基流动）、ElevenLabs、Fish Audio、Alibaba Cloud Bailian（阿里云百炼）、Tencent Cloud（腾讯云）、DeepSeek TTS、Inworld AI、Google Cloud Text-to-Speech，以及 Xiaomi MiMo TTS（小米）、豆包 Seed TTS（火山引擎）、Breeze Blue TTS、大肥鱼 TTS（DaFeiYu TTS）和完全自定义本地模型（Custom local model）。预设只建立草稿，不会开启接管、写入密钥或调用付费合成。以下新增预设按官方接口文档整理，未使用真实账号实测；模型、音色与账号权限以供应商当前服务为准。中文备注用于协议选项和新建预设名称，已有配置名称保持用户保存的值。
 
 | 服务商 | 协议与默认配置 | 使用差异与官方参考 |
 | --- | --- | --- |
@@ -59,6 +59,7 @@ dsh plugin --profile web add dsh-speech-provider-adapter@latest
 | Xiaomi MiMo TTS（小米） | OpenAI 兼容 chat/completions；MiMo v2.5 TTS，内置 8 个音色 | Bearer API Key（`sk-`，`tp-` 自动改用 token-plan 地址）；messages 携带语音指令、audio.voice 选音色；完整 WAV/MP3 与 SSE PCM16 流式。预设目录。[注册与获取密钥](https://platform.xiaomimimo.com?ref=GQDDDU) |
 | 豆包 Seed TTS（火山引擎） | WebSocket 双向流；seed-tts-2.0 / seed-icl-2.0，30 个精选音色 | `X-Api-Key` 与 `X-Api-Resource-Id=模型`；`ark-` 密钥自动改用 agent-plan 地址；返回 24 kHz PCM16，可完整音频或流式；seed-icl 为复刻音色、不支持语音指令。[音色列表](https://docs.volcengine.com/docs/DoubaoVoice/Tonelist-1?lang=zh) |
 | Breeze Blue TTS | 原生 HTTP 二进制；固定 breeze-tts-2，30 个预设音色 | `xi-api-key`；`/text-to-speech/{voice}` 返回 WAV/MP3，`/stream` 返回 PCM；单次上限 1000 字。[注册与获取密钥](https://breezeblue.ai/zh?code=JHKLSJ) |
+| 大肥鱼 TTS（DaFeiYu TTS） | OpenAI 风格专用适配；默认 `drama-3-tts`，内置 4 套官方声线（`deepseek` / `claude` / `gemini2` / `gpt2`）与 12 个 Drama 3 语气标签 | Bearer `dfy_sk_…` 密钥；`POST /audio/speech` 支持完整 WAV/MP3 与 24 kHz PCM 流，单次上限 4096 字；刷新目录自动拉取官方声线及个人克隆音色（`dfyclone-*`）。[官网与获取密钥](https://tts.licoai.tech/) |
 | 自定义本地模型（Custom local model） | 原生 HTTP；默认 OpenAI 风格 `POST {BaseURL}/audio/speech`，返回二进制音频 | 仅需本地 Base URL，API Key 可选；请求方法、路径、请求头、JSON 请求体模板、取音方式与音频格式均在“高级选项”中自定义；手动目录，测试连接与刷新不可用。 |
 
 ### Google Cloud Text-to-Speech 排查
