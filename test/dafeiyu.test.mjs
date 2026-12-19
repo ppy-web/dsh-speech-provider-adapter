@@ -34,6 +34,9 @@ test('DaFeiYu synthesizes WAV (24 kHz PCM), MP3, and streams 24 kHz PCM', async 
   const p = profile(), signal = new AbortController().signal
   const calls = []
   const transport = async (url, init) => {
+    assert.equal(init.method, 'POST')
+    assert.equal(init.signal, signal)
+    assert.equal(init.redirect, 'error')
     const body = JSON.parse(init.body)
     calls.push({ url, auth: init.headers.authorization, body })
     if (body.response_format === 'mp3') return new Response(mp3, { headers: { 'content-type': 'audio/mpeg' } })
@@ -43,6 +46,8 @@ test('DaFeiYu synthesizes WAV (24 kHz PCM), MP3, and streams 24 kHz PCM', async 
   const wav = await synthesize(p, { text: '[轻笑] 你好呀', voice: 'gemini2', format: 'wav', signal }, transport)
   assert.equal(wav.format, 'wav')
   assert.equal(wav.data.readUInt32LE(24), 24000)
+  assert.equal(wav.data.readUInt16LE(22), 1)
+  assert.equal(wav.data.readUInt16LE(34), 16)
   assert.deepEqual(wav.data.subarray(44), pcm)
   assert.equal(calls[0].url, 'https://tts.licoai.tech/tts-api/v1/audio/speech')
   assert.equal(calls[0].auth, 'Bearer dfy_sk_test_key')
@@ -124,4 +129,89 @@ test('DaFeiYu discovery pulls models, 4 official voices, and personal cloned voi
   const quota = await discover(p, async () => new Response('', { status: 402 }), AbortSignal.timeout(1000))
   assert.equal(quota.connected, false)
   assert.ok(quota.errors.every(err => err.code === 'external-quota-exceeded'))
+})
+
+test('DaFeiYu enforces text and format limits before sending complete or streaming requests', async () => {
+  const p = { ...profile(), maxTextLength: 10000 }
+  const signal = AbortSignal.timeout(5000)
+  const text = '你'.repeat(4096)
+  const calls = []
+  const transport = async (_url, init) => {
+    calls.push(JSON.parse(init.body))
+    return new Response(pcm)
+  }
+  const provider = createProvider({ active: () => p, state: { profiles: [p] } }, transport)
+  assert.equal(provider.getSnapshot().maxTextLength, 4096)
+  const state = normalizeConfig({ profiles: [p], activeId: p.id, takeoverEnabled: true })
+  assert.equal(state.profiles[0].maxTextLength, 4096)
+  await provider.synthesize({ text, format: 'wav', signal })
+  await assert.rejects(provider.synthesize({ text: text + '好', format: 'mp3', signal }), { code: 'text-too-long' })
+  await assert.rejects(provider.streamPcm({ text: text + '好', signal }).next(), { code: 'text-too-long' })
+  await assert.rejects(provider.synthesize({ text: 'hi', format: 'ogg', signal }), { code: 'audio-format-unsupported' })
+  p.maxTextLength = 100
+  assert.equal(provider.getSnapshot().maxTextLength, 100)
+  await assert.rejects(provider.streamPcm({ text: 'a'.repeat(101), signal }).next(), { code: 'text-too-long' })
+  assert.deepEqual(calls.map(body => body.input), [text])
+})
+
+test('DaFeiYu rejects a WAV returned for MP3 and malformed PCM without playing it', async () => {
+  const p = profile()
+  const signal = AbortSignal.timeout(5000)
+  const wav = async () => new Response(Buffer.from('RIFF1234WAVE'), { headers: { 'content-type': 'audio/wav' } })
+  await assert.rejects(synthesize(p, { text: 'hi', format: 'mp3', signal }, wav), { code: 'invalid-audio-format' })
+  await assert.rejects(streamPcm(p, { text: 'hi', signal }, wav).next(), { code: 'invalid-audio-format' })
+  await assert.rejects(synthesize(p, { text: 'hi', format: 'wav', signal }, async () => new Response(pcm.subarray(0, 3))), { code: 'invalid-audio-format' })
+})
+
+test('DaFeiYu cancels oversized complete and streaming responses at the 32 MiB limit', async () => {
+  const p = profile()
+  const request = { text: 'hi', signal: AbortSignal.timeout(5000) }
+  const block = Buffer.alloc(1024 * 1024)
+  let cancelled = 0
+  const transport = async () => {
+    let remaining = 34
+    return new Response(new ReadableStream({
+      pull(controller) {
+        if (remaining-- > 0) controller.enqueue(block)
+        else controller.close()
+      },
+      cancel() { cancelled++ },
+    }))
+  }
+  await assert.rejects(synthesize(p, { ...request, format: 'wav' }, transport), { code: 'audio-too-large' })
+  let received = 0
+  await assert.rejects(async () => {
+    for await (const chunk of streamPcm(p, request, transport)) received += chunk.length
+  }, { code: 'audio-too-large' })
+  assert.equal(received, 32 * 1024 * 1024)
+  assert.equal(cancelled, 2)
+})
+
+test('DaFeiYu preserves cancellation when one discovery request has already succeeded', async () => {
+  const controller = new AbortController()
+  const { signal } = controller
+  const pending = discover(profile(), async (url, init) => {
+    assert.equal(init.signal, signal)
+    if (url.endsWith('/models')) return Response.json({ data: [{ id: 'drama-3' }] })
+    await new Promise(resolve => setImmediate(resolve))
+    controller.abort()
+    signal.throwIfAborted()
+  }, signal)
+  await assert.rejects(pending, { name: 'AbortError' })
+})
+
+test('DaFeiYu counts unique local and remote voice IDs and retains models on voice overflow', async () => {
+  const p = profile()
+  const voices = Array.from({ length: 1996 }, (_, index) => ({ id: 'dfyclone-' + index }))
+  const transport = async url => url.endsWith('/models')
+    ? Response.json({ data: [{ id: 'drama-3' }] })
+    : Response.json({ voices: [p.voices[0], ...voices, voices[0]] })
+  const full = await discover(p, transport)
+  assert.deepEqual(full.errors, [])
+  assert.equal(full.voices.length, 1997)
+  voices.push({ id: 'dfyclone-extra' })
+  const result = await discover(p, transport)
+  assert.deepEqual(result.models, [{ id: 'drama-3', name: 'drama-3' }])
+  assert.equal(result.voices, undefined)
+  assert.deepEqual(result.errors, [{ kind: 'voices', code: 'external-catalog-limit' }])
 })

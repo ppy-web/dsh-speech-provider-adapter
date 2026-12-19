@@ -22,7 +22,7 @@ function upstreamCode(message) {
   if (/limit|quota|concurr|too many|限流|并发|配额|频率/iu.test(message)) return 'rate-limited'
   return 'external-upstream-failed'
 }
-function validAudio(bytes, format) {
+export function validAudio(bytes, format) {
   if (!bytes.length) return false
   return format === 'wav'
     ? bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WAVE'

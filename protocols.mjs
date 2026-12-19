@@ -1,9 +1,10 @@
 import { TtsProviderError } from './host-api.mjs'
 import { aliyunAudio, tencentSynthesize } from './cloud-providers.mjs'
-import { synthesizeXiaomi, streamXiaomi, synthesizeBreeze, streamBreeze, synthesizeDoubao, streamDoubao, DOUBAO_TTS_ENDPOINT } from './native-providers.mjs'
+import { synthesizeXiaomi, streamXiaomi, synthesizeBreeze, streamBreeze, synthesizeDoubao, streamDoubao, DOUBAO_TTS_ENDPOINT, validAudio } from './native-providers.mjs'
 import { synthesizeCustom, streamCustom } from './custom-provider.mjs'
 
 const MAX_AUDIO = 32 * 1024 * 1024
+const TEXT_LIMITS = { tencent: 150, inworld: 2000, google: 1250, openai: 4096, dafeiyu: 4096, custom: 4096, minimax: 9999 }
 const fail = (code, status = 502) => { throw new TtsProviderError(code, undefined, status) }
 export const PROTOCOLS = ['senseaudio', 'openai', 'minimax', 'siliconflow', 'elevenlabs', 'fish', 'aliyun', 'tencent', 'xiaomi', 'doubao', 'breeze', 'dafeiyu', 'deepseek', 'inworld', 'google', 'custom']
 const BINARY_PROTOCOLS = new Set(['openai', 'siliconflow', 'elevenlabs', 'fish', 'dafeiyu', 'deepseek'])
@@ -49,6 +50,10 @@ const DAFEIYU_AUDIO_TAGS = [
 ]
 const emotions = ['happy', 'sad', 'angry', 'fearful', 'disgusted', 'surprised', 'calm']
 const interjections = ['laughs', 'chuckle', 'coughs', 'clear-throat', 'groans', 'breath', 'pant', 'inhale', 'exhale', 'gasps', 'sniffs', 'sighs', 'snorts', 'burps', 'lip-smacking', 'humming', 'hissing', 'emm', 'sneezes']
+
+export function textLimit(profile) {
+  return Math.min(profile.maxTextLength, TEXT_LIMITS[profile.protocol] ?? 10000)
+}
 
 export function modelFeatures(protocol, model, profile) {
   if (protocol === 'google') return { streaming: false, speechInstruction: false }
@@ -138,7 +143,7 @@ export function preset(protocol = 'senseaudio') {
     selection: { model: BREEZE_MODEL, voice: 'voc_rh6e8hdbraz6', speechInstruction: '' },
   }
   if (protocol === 'dafeiyu') return {
-    protocol, name: '大肥鱼 TTS（DaFeiYu TTS）', baseURL: 'https://tts.licoai.tech/tts-api/v1', apiKey: '', streaming: true, maxTextLength: 4096,
+    protocol, name: '大肥鱼 TTS（DaFeiYu TTS）', baseURL: 'https://tts.licoai.tech/tts-api/v1', apiKey: '', streaming: true, maxTextLength: TEXT_LIMITS.dafeiyu,
     models: [{ id: DAFEIYU_MODEL, name: 'Drama 3（活人感多情绪）', streaming: true, speechInstruction: false }],
     voices: DAFEIYU_VOICES.map(([id, name]) => ({ id, name })),
     selection: { model: DAFEIYU_MODEL, voice: 'deepseek', speechInstruction: '' },
@@ -293,6 +298,7 @@ function payload(profile, text, format, streaming, selection) {
   }
   if (profile.protocol === 'dafeiyu') {
     if (selection.speechInstruction) return fail('external-option-unsupported', 400)
+    if ([...text].length > textLimit(profile)) return fail('text-too-long', 413)
     return {
       model: selection.model, voice: selection.voice, input: text, response_format: format,
       ...(format === 'pcm' ? { sample_rate: 24000 } : {}),
@@ -326,6 +332,7 @@ function speechHeaders(profile, selection) { return profile.protocol === 'fish' 
 
 export async function synthesize(profile, { text, format, signal, ...overrides }, transport = fetch) {
   const selection = { ...profile.selection, ...overrides }
+  if (profile.protocol === 'dafeiyu' && !['wav', 'mp3'].includes(format)) return fail('audio-format-unsupported', 400)
   if (profile.protocol === 'deepseek' && format !== 'wav') return fail('audio-format-unsupported', 400)
   if (profile.protocol === 'google') return synthesizeGoogle(profile, text, format, selection, signal, transport)
   if (profile.protocol === 'inworld') return synthesizeInworld(profile, text, format, selection, signal, transport)
@@ -360,6 +367,7 @@ export async function synthesize(profile, { text, format, signal, ...overrides }
   if (parsed) checkAudioInfo(parsed, upstream)
   if (binary && response.headers.get('content-type')?.includes('json')) return fail('external-response-invalid')
   const data = binary ? bytes : hexAudio(parsed.data?.audio)
+  if (profile.protocol === 'dafeiyu' && upstream === 'mp3' && !validAudio(data, 'mp3')) return fail('invalid-audio-format')
   if (binary && upstream === 'pcm' && /audio\/(?:mpeg|mp3|wav|wave|ogg|flac)/iu.test(response.headers.get('content-type') ?? '')) return fail('invalid-audio-format')
   signal.throwIfAborted()
   return { data: format === 'wav' ? pcmWav(checkPcm(data)) : data, format }
@@ -567,6 +575,21 @@ function catalogRows(rows, idKey, nameKey) {
     .map(row => ({ id: row[idKey].trim(), name: (typeof row[nameKey] === 'string' && row[nameKey].trim() ? row[nameKey].trim() : row[idKey]).slice(0, 200) }))
 }
 
+// Refresh appends new IDs to the local catalog. Count both sets before returning
+// a list that would make the profile impossible to save.
+function dafeiyuCatalog(rows, existing, maximum, accepts) {
+  if (!Array.isArray(rows)) return fail('external-response-invalid')
+  const ids = new Set(existing.map(row => row.id))
+  const entries = new Map()
+  for (const row of catalogRows(rows, 'id', 'name')) {
+    if (!accepts(row.id)) continue
+    ids.add(row.id)
+    if (ids.size > maximum) return fail('external-catalog-limit', 413)
+    entries.set(row.id, row)
+  }
+  return [...entries.values()]
+}
+
 /** Bound account catalogs and follow only locally constructed pagination URLs. */
 async function accountVoices(profile, signal, transport) {
   const voices = new Map(), tokens = new Set()
@@ -616,16 +639,12 @@ export async function discover(profile, transport = fetch, signal = AbortSignal.
   }
   if (profile.protocol === 'dafeiyu') {
     const results = await Promise.allSettled([
-      catalogJson(profile, 'models', signal, transport).then(value => {
-        if (!Array.isArray(value.data)) return fail('external-response-invalid')
-        return catalogRows(value.data.filter(row => typeof row?.id === 'string' && /tts|drama-3|speech-/iu.test(row.id)), 'id', 'name')
-      }),
-      catalogJson(profile, 'voices', signal, transport).then(value => {
-        if (!Array.isArray(value.voices)) return fail('external-response-invalid')
-        const rows = value.voices.filter(row => typeof row?.id === 'string' && (DAFEIYU_OFFICIAL_VOICES.has(row.id.trim()) || row.id.trim().startsWith('dfyclone-')))
-        return catalogRows(rows, 'id', 'name')
-      }),
+      catalogJson(profile, 'models', signal, transport).then(value =>
+        dafeiyuCatalog(value.data, profile.models, 200, id => /tts|drama-3|speech-/iu.test(id))),
+      catalogJson(profile, 'voices', signal, transport).then(value =>
+        dafeiyuCatalog(value.voices, profile.voices, 2000, id => DAFEIYU_OFFICIAL_VOICES.has(id) || id.startsWith('dfyclone-'))),
     ])
+    signal.throwIfAborted()
     return discoveryResult(results, ['models', 'voices'])
   }
   if (profile.protocol === 'google') {

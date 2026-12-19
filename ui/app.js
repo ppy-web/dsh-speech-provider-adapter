@@ -298,10 +298,15 @@ export function mountManager(surface, notify) {
       else expandedEntries.delete(key)
     } }, node('summary', {}, t(kind === 'models' ? 'modelCapabilities' : 'voiceScope')))
     if (kind === 'models' && profile.protocol === 'tencent') details.append(node('p', { class: 'hint' }, t('tencentHint')))
-    else if (kind === 'models') details.append(node('div', { class: 'model-features' },
-      check(t('modelStreaming'), item.streaming !== false, value => { item.streaming = value }, `${key}:streaming`),
-      check(t('instructions'), modelSupports(profile, item), value => { item.speechInstruction = value; if (!value && profile.selection.model === item.id) profile.selection.speechInstruction = '' }, `${key}:instructions`)))
-    else details.append(field(t('voiceModels'), input((item.modelIds ?? []).join(', '), value => {
+    else if (kind === 'models') {
+      const features = node('div', { class: 'model-features' },
+        check(t('modelStreaming'), item.streaming !== false, value => { item.streaming = value }, `${key}:streaming`))
+      if (profile.protocol !== 'dafeiyu') features.append(check(t('instructions'), modelSupports(profile, item), value => {
+        item.speechInstruction = value
+        if (!value && profile.selection.model === item.id) profile.selection.speechInstruction = ''
+      }, `${key}:instructions`))
+      details.append(features)
+    } else details.append(field(t('voiceModels'), input((item.modelIds ?? []).join(', '), value => {
       const ids = value.split(',').map(id => id.trim()).filter(Boolean)
       if (ids.length) item.modelIds = ids
       else delete item.modelIds
@@ -416,7 +421,8 @@ export function mountManager(surface, notify) {
     if (supported) fields.append(field(t('instruction'), options ? select(profile.selection.speechInstruction ?? '', options, value => { profile.selection.speechInstruction = value })
       : node('textarea', { value: profile.selection.speechInstruction ?? '', maxLength: 4096, disabled: busy, 'data-focus-key': 'speech-instruction', oninput: event => { profile.selection.speechInstruction = event.target.value; changed() } }), '', true))
     else fields.append(node('p', { class: 'hint selection-note' }, t('unsupported')))
-    fields.append(field(t('maxTextLength'), input(profile.maxTextLength, value => { profile.maxTextLength = Number(value) }, { type: 'number', min: 1, max: profile.protocol === 'tencent' ? 150 : profile.protocol === 'custom' ? 4096 : 10000 })))
+    const limit = profile.protocol === 'tencent' ? 150 : ['custom', 'dafeiyu'].includes(profile.protocol) ? 4096 : 10000
+    fields.append(field(t('maxTextLength'), input(profile.maxTextLength, value => { profile.maxTextLength = Number(value) }, { type: 'number', min: 1, max: limit })))
     const streamingSupported = profile.protocol !== 'tencent' && profile.protocol !== 'google' && !(profile.protocol === 'custom' && !(profile.custom?.audioFormat === 'pcm' && profile.custom?.sampleRate === 24000))
     const streamingInput = node('input', { type: 'checkbox', role: 'switch', checked: streamingSupported && profile.streaming, disabled: busy || !streamingSupported, 'aria-label': t('streaming'), 'data-focus-key': 'streaming-switch',
       onchange: event => { profile.streaming = event.target.checked; changed() } })

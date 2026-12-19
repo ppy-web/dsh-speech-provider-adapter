@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile, unlink } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { TtsProviderError } from './host-api.mjs'
-import { PROTOCOLS, endpoint, modelFeatures } from './protocols.mjs'
+import { PROTOCOLS, endpoint, modelFeatures, textLimit } from './protocols.mjs'
 import { normalizeCustom, validateCustomUrl } from './custom-provider.mjs'
 
 const invalid = () => { throw new TtsProviderError('adapter-config-invalid', undefined, 400) }
@@ -60,7 +60,7 @@ export function normalizeConfig(input, previous = { profiles: [] }) {
     })
     const profile = { id: raw.id, name: raw.name.trim(), protocol: raw.protocol, baseURL: raw.baseURL.trim(), apiKey: apiKey.trim(),
       ...(raw.protocol === 'tencent' || raw.secretId !== undefined || old?.secretId !== undefined ? { secretId: secretId.trim() } : {}),
-      streaming: raw.streaming, maxTextLength: raw.maxTextLength, models, voices,
+      streaming: raw.streaming, maxTextLength: raw.protocol === 'dafeiyu' ? textLimit(raw) : raw.maxTextLength, models, voices,
       ...(custom ? { custom } : {}) }
     // Empty catalogs can be saved while configuring, but cannot take over.
     profile.selection = models.length && voices.length ? validateSelection(profile, raw.selection) : { model: '', voice: '', speechInstruction: '' }
