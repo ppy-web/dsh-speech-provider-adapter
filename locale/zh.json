@@ -77,6 +77,7 @@
   "xiaomiBaseHint": "小米 MiMo TTS 的 OpenAI 兼容地址，默认 https://api.xiaomimimo.com/v1；API Key 以 tp- 开头时自动改用 token-plan 地址。",
   "doubaoBaseHint": "豆包 Seed 使用 WebSocket 双向流地址（wss://…）；API Key 以 ark- 开头时自动改用 agent-plan 地址。",
   "breezeBaseHint": "Breeze Blue 固定地址 https://api.breeze.blue/v1，使用 xi-api-key，模型固定 breeze-tts-2。",
+  "dafeiyuBaseHint": "大肥鱼 TTS 默认地址 https://tts.licoai.tech/tts-api/v1，使用 Bearer dfy_sk_… 密钥；内置 4 套官方声线（deepseek / claude / gemini2 / gpt2），点「拉取音色」可同步你的个人克隆音色，支持正文内联 Drama 3 语气标签（如 [轻笑]、[叹气]、[亲亲]）。",
   "manualCatalogHint": "此协议暂未接入免合成的目录查询，测试连接和刷新不可用。可在目录管理中补充预设；保存后前往音色工坊试听验证，试听会调用上游合成。",
   "tencentHint": "腾讯云使用 TextToVoice 基础合成接口，当前仅完整音频；按最多 150 字分段，返回 16 kHz WAV / MP3，不支持独立语音指令或一句话声音复刻。",
   "api-key-rejected": "密钥无效或无权限。",

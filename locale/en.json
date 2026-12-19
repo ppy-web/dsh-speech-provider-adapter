@@ -77,6 +77,7 @@
   "xiaomiBaseHint": "Xiaomi MiMo TTS OpenAI-compatible URL, default https://api.xiaomimimo.com/v1. Keys starting with tp- switch to the token-plan endpoint automatically.",
   "doubaoBaseHint": "Doubao Seed uses a WebSocket bidirectional URL (wss://…). Keys starting with ark- switch to the agent-plan endpoint automatically.",
   "breezeBaseHint": "Breeze Blue fixed endpoint https://api.breeze.blue/v1, using xi-api-key with model breeze-tts-2.",
+  "dafeiyuBaseHint": "DaFeiYu TTS default endpoint https://tts.licoai.tech/tts-api/v1 using a Bearer dfy_sk_… key. Includes 4 official voices (deepseek / claude / gemini2 / gpt2), pulls your personal cloned voices on catalog refresh, and supports inline Drama 3 audio tags such as [轻笑], [叹气], and [亲亲].",
   "manualCatalogHint": "Read-only catalog queries are not implemented for this protocol, so connection testing and refresh are unavailable. Edit presets in Manage catalogs. After saving, preview in Voice Studio to verify synthesis; previews call the upstream service.",
   "tencentHint": "Tencent Cloud uses TextToVoice, with complete audio only, a conservative 150-character segment limit and native 16 kHz WAV / MP3. Independent speech instructions and one-shot voice cloning are unsupported.",
   "api-key-rejected": "The key is invalid or lacks permission.",
